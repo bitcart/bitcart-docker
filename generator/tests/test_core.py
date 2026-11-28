@@ -43,6 +43,23 @@ def test_renderer_is_isolated_and_shares_only_its_socket(config):
         assert services[name]["environment"]["RENDERER_SOCKET"] == "/run/renderer/renderer.sock"
 
 
+def test_redis_has_no_network_and_shares_only_its_socket(config):
+    services = config["services"]
+    redis = services["redis"]
+    assert redis["network_mode"] == "none"
+    assert redis["user"] == "999:1000"
+    assert redis["volumes"] == ["redis_socket:/run/redis"]
+    assert not redis.keys() & {"ports", "expose", "links"}
+    assert "--port 0 --unixsocket /run/redis/redis.sock --unixsocketperm 660" in redis["command"]
+    assert "/run/redis/redis.sock" in redis["healthcheck"]["test"]
+    assert config["volumes"]["redis_socket"] == {"driver_opts": {"type": "tmpfs", "device": "tmpfs", "o": "uid=999"}}
+    for name in ("backend", "worker"):
+        assert "redis_socket:/run/redis:ro" in services[name]["volumes"]
+        assert services[name]["environment"]["REDIS_URL"] == "unix:///run/redis/redis.sock"
+        assert "redis" not in services[name].get("links", [])
+        assert "redis" in services[name]["depends_on"]
+
+
 def test_basic_structure(config):
     assert isinstance(config, dict)
     assert config.keys() == {"services", "networks", "volumes"}
@@ -50,7 +67,7 @@ def test_basic_structure(config):
     assert isinstance(config["networks"], dict)
     assert isinstance(config["volumes"], dict)
     assert not config["networks"]
-    assert not all(config["volumes"].values())  # plain volumes have no options
+    assert {name for name, options in config["volumes"].items() if options} == {"backup_datadir", "redis_socket"}
     assert len(config["services"]) > 0
     assert len(config["volumes"]) > 0
 

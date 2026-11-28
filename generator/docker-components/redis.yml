@@ -2,10 +2,33 @@ services:
   redis:
     restart: unless-stopped
     image: redis:alpine
-    expose:
-      - "6379"
+    command: redis-server --port 0 --unixsocket /run/redis/redis.sock --unixsocketperm 660
+    network_mode: none
+    user: "999:1000"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-e", "-s", "/run/redis/redis.sock", "ping"]
+    volumes:
+      - "redis_socket:/run/redis"
+
   backend:
     depends_on:
       - redis
-    links:
+    environment:
+      REDIS_URL: unix:///run/redis/redis.sock
+    volumes:
+      - "redis_socket:/run/redis:ro"
+
+  worker:
+    depends_on:
       - redis
+    environment:
+      REDIS_URL: unix:///run/redis/redis.sock
+    volumes:
+      - "redis_socket:/run/redis:ro"
+
+volumes:
+  redis_socket:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=999
