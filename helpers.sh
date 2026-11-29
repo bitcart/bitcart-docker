@@ -130,15 +130,9 @@ bitcart_update_plugins() {
         return
     fi
     echo "Updating plugins to the newest versions compatible with the new Bitcart version"
-    local exit_code=0
-    docker compose -p "$NAME" -f compose/generated.yml run --rm --no-deps -T backend \
-        sh -c 'if [ -f scripts/update_plugins.py ]; then exec python3 scripts/update_plugins.py; fi; exit 3' ||
-        exit_code=$?
-    case $exit_code in
-    0) ;;
-    3) echo "This Bitcart version can't update plugins automatically" ;;
-    *) echo "WARNING: updating plugins failed, keeping the installed versions" ;;
-    esac
+    if ! docker compose -p "$NAME" -f compose/generated.yml run --rm --no-deps -T backend python3 -m api.cli update-plugins; then
+        echo "WARNING: updating plugins failed, keeping the installed versions"
+    fi
 }
 
 bitcart_finish_update() {
