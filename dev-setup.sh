@@ -12,7 +12,6 @@ git rev-parse HEAD >.revision
 rm -rf .git
 cat >conf/.env <<EOF
 DB_HOST=database
-REDIS_HOST=redis://redis
 BTC_HOST=bitcoin
 LTC_HOST=litecoin
 BCH_HOST=bitcoincash
