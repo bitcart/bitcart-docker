@@ -49,6 +49,12 @@ sqlquery() {
     docker exec "$(container_name database-1)" psql -U postgres -d bitcart -c "$*"
 }
 
+resetpassword() {
+    local tty=()
+    [ -t 0 ] && tty=(-t)
+    docker exec -i "${tty[@]}" -u electrum -e BITCART_CLI_NAME="$0" "$(container_name worker-1)" python3 -m api.cli reset-password "$@"
+}
+
 print_usage() {
     echo "Usage: $0 [command]"
     echo
@@ -57,6 +63,7 @@ print_usage() {
     echo "         disable-captcha"
     echo "         disable-multifactor <email>"
     echo "         set-user-admin <email>"
+    echo "         reset-password <email>"
     echo "         reset-server-policy"
     echo "         get-server-policy [key ...]"
     echo "         edit-server-policy <key> <value>"
@@ -79,6 +86,10 @@ disable-multifactor)
     ;;
 set-user-admin)
     sqlquery "UPDATE users SET is_superuser=true WHERE email='$2';"
+    ;;
+reset-password)
+    shift
+    resetpassword "$@"
     ;;
 reset-server-policy)
     sqlquery "DELETE FROM settings WHERE name='policy';"
