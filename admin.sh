@@ -50,15 +50,9 @@ sqlquery() {
 }
 
 resetpassword() {
-    if [ -z "$1" ]; then
-        echo "reset-password requires an email." >&2
-        print_usage
-        exit 1
-    fi
-    local password
-    IFS= read -rsp "New password: " password || true
-    [ -t 0 ] && echo
-    printf '%s\n' "$password" | docker exec -i -u electrum "$(container_name worker-1)" python3 -m api.cli reset-password "$1"
+    local tty=()
+    [ -t 0 ] && tty=(-t)
+    docker exec -i "${tty[@]}" -u electrum -e BITCART_CLI_NAME="$0" "$(container_name worker-1)" python3 -m api.cli reset-password "$@"
 }
 
 print_usage() {
@@ -69,7 +63,7 @@ print_usage() {
     echo "         disable-captcha"
     echo "         disable-multifactor <email>"
     echo "         set-user-admin <email>"
-    echo "         reset-password <email> (the new password is read from stdin)"
+    echo "         reset-password <email>"
     echo "         reset-server-policy"
     echo "         get-server-policy [key ...]"
     echo "         edit-server-policy <key> <value>"
@@ -94,7 +88,8 @@ set-user-admin)
     sqlquery "UPDATE users SET is_superuser=true WHERE email='$2';"
     ;;
 reset-password)
-    resetpassword "$2"
+    shift
+    resetpassword "$@"
     ;;
 reset-server-policy)
     sqlquery "DELETE FROM settings WHERE name='policy';"
